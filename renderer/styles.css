@@ -1,0 +1,279 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: #f0f2f5;
+  color: #333;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  padding: 30px 20px;
+  -webkit-app-region: drag;
+}
+
+button, .file-zone {
+  -webkit-app-region: no-drag;
+}
+
+.container {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.08);
+  padding: 36px 32px;
+  width: 100%;
+  max-width: 520px;
+  text-align: center;
+}
+
+h1 {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1a1a2e;
+  margin-bottom: 4px;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 28px;
+}
+
+.file-zones {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 24px;
+}
+
+.file-zone {
+  width: 100%;
+  border: 2px dashed #d0d5dd;
+  border-radius: 12px;
+  padding: 20px;
+  transition: border-color 0.2s, background 0.2s;
+  cursor: pointer;
+}
+
+.file-zone:hover,
+.file-zone.drag-over {
+  border-color: #5b6abf;
+  background: #f5f6ff;
+}
+
+.file-zone.has-file {
+  border-style: solid;
+  border-color: #5b6abf;
+  background: #f5f6ff;
+}
+
+.zone-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5b6abf;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.zone-content {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zone-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #999;
+  font-size: 14px;
+}
+
+.zone-placeholder .icon {
+  font-size: 20px;
+}
+
+.browse-btn {
+  background: none;
+  border: none;
+  color: #5b6abf;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  text-decoration: underline;
+  padding: 0;
+}
+
+.browse-btn:hover {
+  color: #3d4a99;
+}
+
+.file-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.file-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 340px;
+}
+
+.remove-btn {
+  background: none;
+  border: none;
+  color: #cc4444;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  line-height: 1;
+}
+
+.remove-btn:hover {
+  background: #fee;
+}
+
+.arrow {
+  font-size: 20px;
+  color: #bbb;
+  line-height: 1;
+}
+
+.silence-label {
+  font-size: 11px;
+  color: #aaa;
+  font-style: italic;
+}
+
+.merge-btn {
+  width: 100%;
+  padding: 14px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  background: #5b6abf;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s, opacity 0.2s;
+}
+
+.merge-btn:hover:not(:disabled) {
+  background: #4a58a8;
+}
+
+.merge-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.progress-section {
+  margin-top: 20px;
+}
+
+.progress-bar-container {
+  width: 100%;
+  height: 8px;
+  background: #e8eaed;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #5b6abf, #7b8ad8);
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.progress-text {
+  font-size: 13px;
+  color: #888;
+  margin-top: 8px;
+}
+
+.message {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.message.success {
+  background: #eafbe7;
+  color: #2d7a1e;
+}
+
+.message.error {
+  background: #fde8e8;
+  color: #b72828;
+}
+
+.hidden {
+  display: none;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  margin: 28px 0;
+  gap: 12px;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e0e0e0;
+}
+
+.divider span {
+  font-size: 12px;
+  color: #aaa;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1a1a2e;
+  margin-bottom: 4px;
+}
+
+.section-subtitle {
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 16px;
+}
+
+.convert-btn {
+  margin-top: 16px;
+  background: #4a8c5c;
+}
+
+.convert-btn:hover:not(:disabled) {
+  background: #3d7a4e;
+}
+
+.footer {
+  margin-top: 24px;
+  font-size: 11px;
+  color: #aaa;
+}

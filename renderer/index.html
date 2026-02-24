@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self';">
+  <title>Audio Prepender</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Audio Prepender</h1>
+    <p class="subtitle">Combine two audio files into a u-law WAV for phone systems</p>
+
+    <div class="file-zones">
+      <div class="file-zone" id="zone1" data-slot="1">
+        <div class="zone-label">File 1 (Intro)</div>
+        <div class="zone-content" id="zone1-content">
+          <div class="zone-placeholder">
+            <span class="icon">&#128196;</span>
+            <span>Drag &amp; drop or <button class="browse-btn" id="browse1">browse</button></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow">&#8595;</div>
+      <div class="silence-label">1 second silence</div>
+      <div class="arrow">&#8595;</div>
+
+      <div class="file-zone" id="zone2" data-slot="2">
+        <div class="zone-label">File 2 (Main Audio)</div>
+        <div class="zone-content" id="zone2-content">
+          <div class="zone-placeholder">
+            <span class="icon">&#128196;</span>
+            <span>Drag &amp; drop or <button class="browse-btn" id="browse2">browse</button></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button id="merge-btn" class="merge-btn" disabled>Merge &amp; Export</button>
+
+    <div id="progress-section" class="progress-section hidden">
+      <div class="progress-bar-container">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+      <div class="progress-text" id="progress-text">Processing...</div>
+    </div>
+
+    <div id="message" class="message hidden"></div>
+
+    <div class="divider">
+      <span>or</span>
+    </div>
+
+    <h2 class="section-title">Convert to u-law</h2>
+    <p class="section-subtitle">Convert any audio file to u-law WAV (8kHz, mono)</p>
+
+    <div class="file-zone" id="convert-zone">
+      <div class="zone-label">Source Audio</div>
+      <div class="zone-content" id="convert-zone-content">
+        <div class="zone-placeholder">
+          <span class="icon">&#128196;</span>
+          <span>Drag &amp; drop or <button class="browse-btn" id="browse-convert">browse</button></span>
+        </div>
+      </div>
+    </div>
+
+    <button id="convert-btn" class="merge-btn convert-btn" disabled>Convert to u-law WAV</button>
+
+    <div id="convert-progress-section" class="progress-section hidden">
+      <div class="progress-bar-container">
+        <div class="progress-bar" id="convert-progress-bar"></div>
+      </div>
+      <div class="progress-text" id="convert-progress-text">Converting...</div>
+    </div>
+
+    <div id="convert-message" class="message hidden"></div>
+
+    <div class="footer">
+      Created by Ahmedur Rahman &mdash; ahmedur.rahman@cloudcodelabs.com
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

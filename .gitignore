@@ -1,0 +1,7 @@
+node_modules/
+dist/
+bin/mac/
+bin/win/
+.DS_Store
+*.wav
+*.mp3
