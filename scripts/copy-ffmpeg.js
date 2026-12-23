@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
-const src = require.resolve('ffmpeg-static');
+// The module exports the binary's path (require.resolve would give its index.js)
+const src = require('ffmpeg-static');
 const platform = process.platform;
 
 let destDir;
@@ -21,5 +23,8 @@ const dest = path.join(destDir, binaryName);
 
 fs.copyFileSync(src, dest);
 fs.chmodSync(dest, 0o755);
+
+// Fail the build if what we copied isn't a working ffmpeg
+execFileSync(dest, ['-version'], { stdio: 'ignore' });
 
 console.log(`Copied ffmpeg to ${dest}`);

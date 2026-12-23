@@ -2,9 +2,21 @@ const state = {
   file1: null,
   file2: null,
   processing: false,
-  convertFile: null,
+  convertFiles: [],
   converting: false,
+  dialogOpen: false,
 };
+
+// Only one file dialog at a time; returns null if one is already open.
+async function openDialog(show) {
+  if (state.dialogOpen) return null;
+  state.dialogOpen = true;
+  try {
+    return await show();
+  } finally {
+    state.dialogOpen = false;
+  }
+}
 
 const zone1 = document.getElementById('zone1');
 const zone2 = document.getElementById('zone2');
@@ -70,10 +82,7 @@ function createFileInfo(slot, filePath) {
   removeBtn.textContent = '\u00D7';
   removeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (slot === 1) state.file1 = null;
-    else state.file2 = null;
-    updateZone(slot, null);
-    updateMergeButton();
+    setFile(slot, null);
   });
 
   div.appendChild(nameSpan);
@@ -101,16 +110,24 @@ function updateZone(slot, filePath) {
 
 function updateMergeButton() {
   mergeBtn.disabled = !state.file1 || !state.file2 || state.processing;
+  zone1.classList.toggle('locked', state.processing);
+  zone2.classList.toggle('locked', state.processing);
+}
+
+// All changes to the merge inputs go through here; ignored while a merge is running.
+function setFile(slot, filePath) {
+  if (state.processing) return;
+  if (slot === 1) state.file1 = filePath;
+  else state.file2 = filePath;
+  updateZone(slot, filePath);
+  updateMergeButton();
+  hideMessage();
 }
 
 async function selectFile(slot) {
-  const filePath = await window.electronAPI.selectAudioFile();
-  if (filePath) {
-    if (slot === 1) state.file1 = filePath;
-    else state.file2 = filePath;
-    updateZone(slot, filePath);
-    updateMergeButton();
-  }
+  if (state.processing) return;
+  const filePath = await openDialog(() => window.electronAPI.selectAudioFile());
+  if (filePath) setFile(slot, filePath);
 }
 
 function showMessage(text, type) {
@@ -124,10 +141,10 @@ function hideMessage() {
 
 // Click on zone to browse
 zone1.addEventListener('click', (e) => {
-  if (!state.processing && !e.target.closest('.remove-btn')) selectFile(1);
+  if (!e.target.closest('.remove-btn')) selectFile(1);
 });
 zone2.addEventListener('click', (e) => {
-  if (!state.processing && !e.target.closest('.remove-btn')) selectFile(2);
+  if (!e.target.closest('.remove-btn')) selectFile(2);
 });
 
 // Initial browse button handlers
@@ -153,17 +170,19 @@ function setupDragDrop(zone, slot) {
     e.stopPropagation();
     zone.classList.remove('drag-over');
 
+    if (state.processing) return;
     const files = e.dataTransfer.files;
+    if (files.length > 1) {
+      showMessage(`Please add one file at a time here. You dropped ${files.length}, so nothing was changed.`, 'error');
+      return;
+    }
     if (files.length > 0) {
       const filePath = window.electronAPI.getPathForFile(files[0]);
       if (!isAllowedAudioFile(filePath)) {
         showMessage('Unsupported file type. Use: ' + ALLOWED_EXTENSIONS.join(', '), 'error');
         return;
       }
-      if (slot === 1) state.file1 = filePath;
-      else state.file2 = filePath;
-      updateZone(slot, filePath);
-      updateMergeButton();
+      setFile(slot, filePath);
     }
   });
 }
@@ -172,26 +191,40 @@ setupDragDrop(zone1, 1);
 setupDragDrop(zone2, 2);
 
 // Merge button
+let progressHideTimer;
+
 mergeBtn.addEventListener('click', async () => {
-  if (!state.file1 || !state.file2 || state.processing) return;
+  if (!state.file1 || !state.file2 || state.processing || state.dialogOpen) return;
 
-  const outputPath = await window.electronAPI.selectOutputFile();
-  if (!outputPath) return;
-
+  // Lock before the save dialog opens so the inputs can't change underneath it
   state.processing = true;
   updateMergeButton();
-  hideMessage();
-  progressSection.classList.remove('hidden');
-  progressBar.style.width = '0%';
-  progressText.textContent = 'Starting...';
 
   try {
-    await window.electronAPI.processAudio({
+    const outputPath = await openDialog(() => window.electronAPI.selectOutputFile());
+    if (!outputPath) return;
+
+    hideMessage();
+    clearTimeout(progressHideTimer); // a previous job may be about to hide the progress bar
+    progressSection.classList.remove('hidden');
+    progressBar.style.width = '0%';
+    progressText.textContent = 'Starting...';
+
+    const result = await window.electronAPI.processAudio({
       file1: state.file1,
       file2: state.file2,
       outputPath,
     });
+    if (!result.success) throw new Error(result.message);
+
+    progressBar.style.width = '100%';
+    progressText.textContent = 'Complete!';
+    showMessage('Audio merged successfully!', 'success');
+    progressHideTimer = setTimeout(() => {
+      progressSection.classList.add('hidden');
+    }, 2000);
   } catch (err) {
+    progressSection.classList.add('hidden');
     showMessage(`Error: ${err.message}`, 'error');
   } finally {
     state.processing = false;
@@ -209,20 +242,21 @@ const convertProgressBar = document.getElementById('convert-progress-bar');
 const convertProgressText = document.getElementById('convert-progress-text');
 const convertMessageEl = document.getElementById('convert-message');
 
-function updateConvertZone(filePath) {
+function updateConvertZone(filePaths) {
   while (convertZoneContent.firstChild) {
     convertZoneContent.removeChild(convertZoneContent.firstChild);
   }
 
-  if (filePath) {
+  if (filePaths.length > 0) {
     convertZone.classList.add('has-file');
     const div = document.createElement('div');
     div.className = 'file-info';
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'file-name';
-    nameSpan.title = filePath;
-    nameSpan.textContent = getFileName(filePath);
+    nameSpan.title = filePaths.join('\n');
+    const names = filePaths.map(getFileName).join(', ');
+    nameSpan.textContent = filePaths.length > 1 ? `${filePaths.length} files: ${names}` : names;
 
     const removeBtn = document.createElement('button');
     removeBtn.className = 'remove-btn';
@@ -230,9 +264,7 @@ function updateConvertZone(filePath) {
     removeBtn.textContent = '\u00D7';
     removeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      state.convertFile = null;
-      updateConvertZone(null);
-      updateConvertButton();
+      setConvertFiles([]);
     });
 
     div.appendChild(nameSpan);
@@ -255,7 +287,7 @@ function updateConvertZone(filePath) {
     btn.textContent = 'browse';
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      selectConvertFile();
+      selectConvertFiles();
     });
 
     span.appendChild(btn);
@@ -266,16 +298,34 @@ function updateConvertZone(filePath) {
 }
 
 function updateConvertButton() {
-  convertBtn.disabled = !state.convertFile || state.converting;
+  convertBtn.disabled = state.convertFiles.length === 0 || state.converting;
+  convertZone.classList.toggle('locked', state.converting);
 }
 
-async function selectConvertFile() {
-  const filePath = await window.electronAPI.selectAudioFile();
-  if (filePath) {
-    state.convertFile = filePath;
-    updateConvertZone(filePath);
-    updateConvertButton();
+// All changes to the convert input go through here; ignored while converting.
+function setConvertFiles(filePaths) {
+  if (state.converting) return;
+  state.convertFiles = filePaths;
+  updateConvertZone(filePaths);
+  updateConvertButton();
+  hideConvertMessage();
+}
+
+// Keeps the supported files and says which ones were left out.
+function addConvertFiles(filePaths) {
+  if (state.converting) return;
+  const supported = filePaths.filter(isAllowedAudioFile);
+  const skipped = filePaths.filter((f) => !isAllowedAudioFile(f));
+  if (supported.length > 0) setConvertFiles(supported);
+  if (skipped.length > 0) {
+    showConvertMessage(`Skipped unsupported: ${skipped.map(getFileName).join(', ')}. Use: ${ALLOWED_EXTENSIONS.join(', ')}`, 'error');
   }
+}
+
+async function selectConvertFiles() {
+  if (state.converting) return;
+  const filePaths = await openDialog(() => window.electronAPI.selectAudioFiles());
+  if (filePaths) addConvertFiles(filePaths);
 }
 
 function showConvertMessage(text, type) {
@@ -288,10 +338,10 @@ function hideConvertMessage() {
 }
 
 convertZone.addEventListener('click', (e) => {
-  if (!state.converting && !e.target.closest('.remove-btn')) selectConvertFile();
+  if (!e.target.closest('.remove-btn')) selectConvertFiles();
 });
 
-browseConvert.addEventListener('click', (e) => { e.stopPropagation(); selectConvertFile(); });
+browseConvert.addEventListener('click', (e) => { e.stopPropagation(); selectConvertFiles(); });
 
 // Drag and drop for convert zone
 convertZone.addEventListener('dragover', (e) => {
@@ -308,39 +358,67 @@ convertZone.addEventListener('drop', (e) => {
   e.preventDefault();
   e.stopPropagation();
   convertZone.classList.remove('drag-over');
-  const files = e.dataTransfer.files;
-  if (files.length > 0) {
-    const filePath = window.electronAPI.getPathForFile(files[0]);
-    if (!isAllowedAudioFile(filePath)) {
-      showConvertMessage('Unsupported file type. Use: ' + ALLOWED_EXTENSIONS.join(', '), 'error');
-      return;
-    }
-    state.convertFile = filePath;
-    updateConvertZone(state.convertFile);
-    updateConvertButton();
-  }
+  if (state.converting) return;
+  const files = Array.from(e.dataTransfer.files);
+  if (files.length > 0) addConvertFiles(files.map((f) => window.electronAPI.getPathForFile(f)));
 });
 
+let convertHideTimer;
+let convertLabel = 'Converting...';
+
+// One file: ask for its exact name. Several: ask for a folder and name them automatically.
+async function chooseConvertDestination(files) {
+  if (files.length > 1) {
+    const outputDir = await openDialog(() => window.electronAPI.selectOutputFolder());
+    return outputDir && { outputDir };
+  }
+  const baseName = getFileName(files[0]).replace(/\.[^.]+$/, '');
+  const outputPath = await openDialog(() => window.electronAPI.selectOutputFile(`${baseName}_ulaw.wav`));
+  return outputPath && { outputPath };
+}
+
 convertBtn.addEventListener('click', async () => {
-  if (!state.convertFile || state.converting) return;
+  if (state.convertFiles.length === 0 || state.converting || state.dialogOpen) return;
 
-  const baseName = getFileName(state.convertFile).replace(/\.[^.]+$/, '');
-  const outputPath = await window.electronAPI.selectOutputFile(`${baseName}_ulaw.wav`);
-  if (!outputPath) return;
-
+  // Lock before the save dialog opens so the inputs can't change underneath it
   state.converting = true;
   updateConvertButton();
-  hideConvertMessage();
-  convertProgressSection.classList.remove('hidden');
-  convertProgressBar.style.width = '0%';
-  convertProgressText.textContent = 'Starting...';
 
   try {
-    await window.electronAPI.convertToUlaw({
-      inputPath: state.convertFile,
-      outputPath,
-    });
+    const files = state.convertFiles;
+    const destination = await chooseConvertDestination(files);
+    if (!destination) return;
+
+    hideConvertMessage();
+    clearTimeout(convertHideTimer); // a previous job may be about to hide the progress bar
+    convertProgressSection.classList.remove('hidden');
+    convertProgressBar.style.width = '0%';
+    convertProgressText.textContent = 'Starting...';
+
+    // One at a time; a file that fails doesn't stop the rest
+    const failures = [];
+    for (const [i, inputPath] of files.entries()) {
+      convertLabel = files.length > 1 ? `Converting ${i + 1} of ${files.length}...` : 'Converting...';
+      const result = await window.electronAPI.convertToUlaw({ inputPath, ...destination });
+      if (!result.success) failures.push({ name: getFileName(inputPath), message: result.message });
+    }
+
+    if (failures.length > 0) {
+      if (files.length === 1) throw new Error(failures[0].message);
+      const names = failures.map((f) => f.name).join(', ');
+      throw new Error(`converted ${files.length - failures.length} of ${files.length} files. Failed: ${names}`);
+    }
+
+    convertProgressBar.style.width = '100%';
+    convertProgressText.textContent = 'Complete!';
+    showConvertMessage(files.length > 1
+      ? `Converted ${files.length} files to u-law WAV successfully!`
+      : 'Converted to u-law WAV successfully!', 'success');
+    convertHideTimer = setTimeout(() => {
+      convertProgressSection.classList.add('hidden');
+    }, 2000);
   } catch (err) {
+    convertProgressSection.classList.add('hidden');
     showConvertMessage(`Error: ${err.message}`, 'error');
   } finally {
     state.converting = false;
@@ -351,27 +429,15 @@ convertBtn.addEventListener('click', async () => {
 window.electronAPI.onConvertStatus((data) => {
   switch (data.stage) {
     case 'started':
-      convertProgressText.textContent = 'Converting...';
+      convertProgressText.textContent = convertLabel;
       convertProgressBar.style.width = '10%';
       break;
     case 'progress': {
       const pct = Math.max(10, Math.min(95, Math.round(data.percent)));
       convertProgressBar.style.width = `${pct}%`;
-      convertProgressText.textContent = `Converting... ${pct}%`;
+      convertProgressText.textContent = `${convertLabel} ${pct}%`;
       break;
     }
-    case 'done':
-      convertProgressBar.style.width = '100%';
-      convertProgressText.textContent = 'Complete!';
-      showConvertMessage('Converted to u-law WAV successfully!', 'success');
-      setTimeout(() => {
-        convertProgressSection.classList.add('hidden');
-      }, 2000);
-      break;
-    case 'error':
-      convertProgressSection.classList.add('hidden');
-      showConvertMessage(`Error: ${data.message}`, 'error');
-      break;
   }
 });
 
@@ -388,17 +454,5 @@ window.electronAPI.onProcessingStatus((data) => {
       progressText.textContent = `Processing... ${pct}%`;
       break;
     }
-    case 'done':
-      progressBar.style.width = '100%';
-      progressText.textContent = 'Complete!';
-      showMessage('Audio merged successfully!', 'success');
-      setTimeout(() => {
-        progressSection.classList.add('hidden');
-      }, 2000);
-      break;
-    case 'error':
-      progressSection.classList.add('hidden');
-      showMessage(`Error: ${data.message}`, 'error');
-      break;
   }
 });

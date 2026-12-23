@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('electronAPI', {
   getPathForFile: (file) => webUtils.getPathForFile(file),
   selectAudioFile: () => ipcRenderer.invoke('select-audio-file'),
+  selectAudioFiles: () => ipcRenderer.invoke('select-audio-files'),
+  selectOutputFolder: () => ipcRenderer.invoke('select-output-folder'),
   selectOutputFile: (defaultName) => ipcRenderer.invoke('select-output-file', defaultName),
   processAudio: (params) => ipcRenderer.invoke('process-audio', params),
   convertToUlaw: (params) => ipcRenderer.invoke('convert-to-ulaw', params),

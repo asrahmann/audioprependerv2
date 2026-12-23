@@ -5,7 +5,7 @@ A desktop tool that converts and prepends audio files into u-law WAV format (8kH
 ## Features
 
 - **Prepend & merge** two audio files with a 1-second silence gap
-- **Convert** any common audio format to u-law WAV
+- **Convert** any common audio format to u-law WAV, one file or a whole batch
 - Supports WAV, MP3, OGG, FLAC, AAC, M4A, WMA, AIFF, and Opus input
 
 ## Download
